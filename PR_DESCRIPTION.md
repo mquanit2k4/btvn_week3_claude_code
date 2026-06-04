@@ -19,25 +19,39 @@
 ### Explore
 
 - **First prompt to Claude Code about the workflow design:**
-  > "Generate an N8N workflow JSON that triggers daily at 9am, fetches GitHub commits (last 24h), Redmine issues (assigned to me, updated today), Slack messages (today), merges them in a Code node, feeds to Claude Code CLI node with a standup prompt, posts output to Slack DM."
+  > "I want to build a daily standup bot in N8N. What N8N nodes do I need? The bot should: trigger at 9am, fetch GitHub commits (last 24h), Redmine issues assigned to me updated today, today's Slack messages — then merge them, send to Claude Code CLI to generate a standup (Yesterday/Today/Blockers), and post to Slack. Also needs a webhook entry point so Claude can trigger it via MCP. What API endpoints should I use for GitHub and Redmine?"
+
 - **N8N nodes you researched before building:**
-  - Schedule Trigger, Chat Trigger, HTTP Request, Slack (Get Messages + Send Message), Code Node, Claude Code CLI Node, Window Buffer Memory
+  - `n8n-nodes-base.scheduleTrigger` — daily 9am trigger
+  - `@n8n/n8n-nodes-langchain.chatTrigger` — manual runs via N8N chat UI
+  - `n8n-nodes-base.webhook` — MCP webhook entry point
+  - `n8n-nodes-base.httpRequest` — GitHub commits API + Redmine issues API
+  - `n8n-nodes-base.slack` — Get channel history + Post message
+  - `n8n-nodes-base.merge` (append mode) — combine 3 parallel data sources
+  - `n8n-nodes-base.code` — deduplicate + format activity string
+  - `n8n-nodes-claude-code-cli.claudeCodeCli` — call Claude via Docker exec
+  - `@n8n/n8n-nodes-langchain.memoryBufferWindow` — persist context across runs
+  - `n8n-nodes-base.respondToWebhook` — return JSON result to MCP caller
+
 - **Required data sources connected** (check all that apply):
-  - [x] GitHub — commits since 24h
-  - [x] Redmine — issues assigned to me updated today
-  - [x] Slack — messages from channels/DMs today
+  - [x] GitHub — commits since 24h (`GET /repos/{owner}/{repo}/commits?since={ISO}`)
+  - [x] Redmine — issues assigned to me updated today (`GET /issues.json?assigned_to_id=me&updated_on=>={date}`)
+  - [x] Slack — messages from channels/DMs today (Slack node, resource: channel, operation: history)
 - **Optional channels added** (check all that apply):
   - [ ] Gmail
   - [ ] Notion
   - [ ] Other: ___
 
+_Full exploration notes: [docs/explore-notes.md](docs/explore-notes.md)_
+
 ### Vibe coding log
 
-_See [docs/vibe-coding-log.md](docs/vibe-coding-log.md) for full table._
+_Full log with prompts: [docs/vibe-coding-log.md](docs/vibe-coding-log.md)_
 
 | Prompt | What Claude generated | Did you use it as-is or edit it? |
 |--------|-----------------------|----------------------------------|
-| Generate full standup workflow JSON | `workflows/daily-standup.json` — all nodes wired | Minor edits to credentials placeholders |
+| "What N8N nodes do I need for a standup bot with GitHub + Redmine + Slack + MCP webhook?" | Node list + API endpoints (see explore-notes.md) | Used as planning foundation |
+| "Generate full N8N standup workflow JSON with all nodes, placeholder credentials" | `workflows/daily-standup.json` — 12 nodes, all connections wired | Used as-is; replace `YOUR_*` placeholders before running |
 
 ### Build — Part 1 (N8N → Claude)
 
