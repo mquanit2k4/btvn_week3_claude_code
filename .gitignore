@@ -1,0 +1,16 @@
+# Credentials & secrets
+*.env
+.env*
+secrets/
+
+# N8N local data
+n8n-data/
+n8n-nodes-claude-code-cli/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+*.swp
