@@ -1,0 +1,480 @@
+{
+  "name": "Daily Standup Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "0fb048c7-df4f-489e-9063-a0bf7d409d54",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        10384,
+        3936
+      ]
+    },
+    {
+      "parameters": {
+        "path": "run-standup-manual",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "05fad3c0-3c6c-4438-8092-d572ab3e964e",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        10384,
+        4112
+      ],
+      "webhookId": "manual-run-standup"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "run_standup_workflow",
+        "options": {}
+      },
+      "id": "488082b8-5512-4e0c-852d-9b14da113467",
+      "name": "MCP Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        10384,
+        4288
+      ],
+      "webhookId": "mcp-run-standup"
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/YOUR_GITHUB_OWNER/YOUR_GITHUB_REPO/commits",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "={{ $now.minus({hours: 24}).toISO() }}"
+            },
+            {
+              "name": "per_page",
+              "value": "20"
+            },
+            {
+              "name": "sha",
+              "value": "YOUR_BRANCH_NAME"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR_GITHUB_PAT_TOKEN"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github.v3+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59f5d6ca-b1bb-432e-b31a-4ec7a223e941",
+      "name": "GitHub Commits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [
+        10672,
+        3808
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst realCommits = items.filter(i => i.json.sha && i.json.commit?.message);\nif (realCommits.length === 0) {\n  return [{ json: { _source: 'github', _empty: true } }];\n}\nreturn realCommits;"
+      },
+      "id": "034adc69-4c81-4c36-9d86-35804d5b2b11",
+      "name": "GitHub Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10816,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR_REDMINE_BASE_URL/projects/YOUR_PROJECT_IDENTIFIER/issues.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "assigned_to_id",
+              "value": "me"
+            },
+            {
+              "name": "updated_on",
+              "value": "={{ '>=' + $now.format('yyyy-MM-dd') }}"
+            },
+            {
+              "name": "limit",
+              "value": "25"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Redmine-API-Key",
+              "value": "YOUR_REDMINE_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d119e54b-0011-425d-8153-483d9614b04e",
+      "name": "Redmine Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [
+        10672,
+        4016
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "YOUR_REDMINE_CREDENTIAL_ID",
+          "name": "Redmine Basic Auth"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "resource": "channel",
+        "operation": "history",
+        "channelId": {
+          "__rl": true,
+          "value": "https://app.slack.com/client/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID",
+          "mode": "url"
+        },
+        "limit": 20,
+        "filters": {}
+      },
+      "id": "87090dcd-8fd7-4f7d-ba01-ca1eb16b0fd7",
+      "name": "Slack Messages",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "alwaysOutputData": true,
+      "position": [
+        10672,
+        4208
+      ],
+      "webhookId": "086a81a7-399e-4f1c-851d-eda90e89ed56",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {},
+      "id": "e9b964fe-4504-49d6-9d3e-e677e6174b9d",
+      "name": "Merge GitHub Redmine",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        10944,
+        3920
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {},
+      "id": "ce57b5c5-2b29-4e5c-9a5f-50314187fb58",
+      "name": "Merge Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        10944,
+        4112
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\n\nconst commits = [];\nconst issues = [];\nconst slackMsgs = [];\n\nfor (const item of allItems) {\n  const data = item.json;\n\n  if (data._empty) continue;\n\n  if (data.sha && data.commit?.message) {\n    const msg = (data.commit.message || '').split('\\n')[0].trim();\n    const sha = (data.sha || '').substring(0, 7);\n    const author = data.commit?.author?.name || '';\n    if (msg) commits.push(`• [${sha}] ${msg} — ${author}`);\n  }\n\n  if (data.issues && Array.isArray(data.issues)) {\n    for (const issue of data.issues) {\n      const status = issue.status?.name || 'Unknown';\n      const project = issue.project?.name || '';\n      issues.push(`• #${issue.id} ${issue.subject} [${status}]${project ? ' | ' + project : ''}`);\n    }\n  }\n\n  if (data.messages && Array.isArray(data.messages)) {\n    for (const m of data.messages.slice(0, 5)) {\n      if (m.text && !m.bot_id && m.text.trim().length > 0) {\n        slackMsgs.push(`• ${m.text.substring(0, 120)}`);\n      }\n    }\n  }\n  if (data.ts && data.text && !data.bot_id && data.text.trim().length > 0) {\n    slackMsgs.push(`• ${data.text.substring(0, 120)}`);\n  }\n}\n\nconst dedup = (arr) => [...new Set(arr)];\n\nconst sections = [];\nif (commits.length > 0) {\n  sections.push('GitHub Commits (last 24h):\\n' + dedup(commits).slice(0, 10).join('\\n'));\n}\nif (issues.length > 0) {\n  sections.push('Redmine Issues (assigned, updated today):\\n' + dedup(issues).join('\\n'));\n}\nif (slackMsgs.length > 0) {\n  sections.push('Slack Activity (today):\\n' + dedup(slackMsgs).join('\\n'));\n}\n\nconst activity = sections.length > 0\n  ? sections.join('\\n\\n')\n  : 'No activity data found for today.';\n\n// Window Buffer Memory — load previous standup from persistent static data\nconst staticData = $getWorkflowStaticData('global');\nconst previousStandup = staticData.lastStandup || null;\nconst previousDate = staticData.lastStandupDate || null;\n\nlet fullActivity = activity;\nif (previousStandup && previousDate) {\n  fullActivity += `\\n\\n--- Previous Standup (${previousDate}) ---\\n${previousStandup}`;\n}\n\nreturn [{ json: { activity: fullActivity } }];"
+      },
+      "id": "b5645f89-2a2c-4fbc-b989-b90f2acd5fba",
+      "name": "Format Activity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11184,
+        4016
+      ]
+    },
+    {
+      "parameters": {
+        "connectionMode": "docker",
+        "prompt": "={{ $json.activity }}",
+        "toolPermissions": {},
+        "model": "claude-sonnet-4-6",
+        "agents": {
+          "agentsList": []
+        },
+        "mcpServers": {
+          "serversList": []
+        },
+        "options": {
+          "systemPrompt": "You are a standup assistant with persistent memory. When given a developer activity log, write a concise daily standup update with exactly three sections using Slack markdown:\n\n*Yesterday:*\n(bullet points of what was accomplished — infer from commits and resolved issues)\n\n*Today:*\n(bullet points of planned work — infer from open issues and context)\n\n*Blockers:*\n(anything blocking progress, or \"None\" if nothing is blocking)\n\nRules:\n- Wrap each section header with *asterisks* for bold: *Yesterday:*, *Today:*, *Blockers:*\n- Use • for bullet points\n- Keep each bullet under one line\n- Be specific, not generic\n- If no data is available for a section, write \"No data\"\n- Do not add any other markdown or formatting\n- If a '--- Previous Standup ---' section is included in the activity, use it to provide continuity: reference what was planned yesterday and whether it was completed"
+        }
+      },
+      "type": "n8n-nodes-claude-code-cli.claudeCode",
+      "typeVersion": 1,
+      "position": [
+        11392,
+        4016
+      ],
+      "id": "0eaea5f4-5c91-404d-a01c-ca2f41f596d1",
+      "name": "Claude Code",
+      "credentials": {
+        "claudeCodeDockerApi": {
+          "id": "YOUR_CLAUDE_CODE_CREDENTIAL_ID",
+          "name": "Claude Code Docker"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Window Buffer Memory — save current standup to persistent static data\nconst output = $input.first().json.output || '';\nconst today = $now.format('yyyy-MM-dd');\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.lastStandup = output;\nstaticData.lastStandupDate = today;\n\nreturn $input.all();"
+      },
+      "id": "ce1a4b73-1dde-4df5-a616-4d918c489ab0",
+      "name": "Save Memory",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11568,
+        4016
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "https://app.slack.com/client/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID",
+          "mode": "url"
+        },
+        "text": "={{ '📋 *Daily Standup — ' + $now.format('yyyy-MM-dd') + '*\\n\\n' + $json.output }}",
+        "otherOptions": {}
+      },
+      "id": "55c9d82a-96d9-4fa7-be15-43ad96928f00",
+      "name": "Post Standup to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        11744,
+        4016
+      ],
+      "webhookId": "1b4ff1de-bfad-400d-8fc6-5f65f3b7de58",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "GitHub Commits",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Redmine Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "GitHub Commits",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Redmine Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Webhook": {
+      "main": [
+        [
+          {
+            "node": "GitHub Commits",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Redmine Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub Commits": {
+      "main": [
+        [
+          {
+            "node": "GitHub Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub Fallback": {
+      "main": [
+        [
+          {
+            "node": "Merge GitHub Redmine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redmine Issues": {
+      "main": [
+        [
+          {
+            "node": "Merge GitHub Redmine",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Slack Messages": {
+      "main": [
+        [
+          {
+            "node": "Merge Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge GitHub Redmine": {
+      "main": [
+        [
+          {
+            "node": "Merge Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Sources": {
+      "main": [
+        [
+          {
+            "node": "Format Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Activity": {
+      "main": [
+        [
+          {
+            "node": "Claude Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Code": {
+      "main": [
+        [
+          {
+            "node": "Save Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Memory": {
+      "main": [
+        [
+          {
+            "node": "Post Standup to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "week3-exercise"
+    }
+  ]
+}
